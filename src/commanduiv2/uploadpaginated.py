@@ -324,6 +324,49 @@ class UploadStatusContainer(CountableContainer["MediaProcessView"]):
         self.add_item(self.thumbnail_section)
 
 
+class BulkOptionsHeader(CountableContainer["MediaProcessView"]):
+    def __init__(self, wizard_view: "MediaProcessView", media_items: list[MediaItem]):
+        super().__init__()
+        self.wizard_view = wizard_view
+        self.media_items = media_items
+        self._dummy_item = getattr(self.wizard_view, "_bulk_options_dummy_item", MediaItem("//BulkOptions//", b" ", "https://dummyimage.com/100x100/000/fff&text=BulkOptions"))
+        self.wizard_view._bulk_options_dummy_item = self._dummy_item
+
+        if not self.wizard_view.is_first_page:
+            debug_log("BulkOptionsHeader: Not first page, skipping bulk options header.", 2)
+            return
+
+        self.submit_button = discord.ui.Button(style=discord.ButtonStyle.success, label="Apply to All")
+        self.submit_button.callback = self.apply_bulk_options
+
+        self.add_item(discord.ui.TextDisplay("## Bulk Options\n-# Configure all items at once using the controls below."))
+        self.actions = self.add_item(discord.ui.ActionRow(
+            ToggleButton(attribute_holder=self._dummy_item, attribute_name="upload"),
+            ModalSpawnButton("Select Catalog", UploadConfigCatalogModal(wizard_view, self._dummy_item), disabled=not self._dummy_item.upload),
+            ModalSpawnButton("Select Category", UploadConfigCategoryModal(wizard_view, self._dummy_item), disabled=not self._dummy_item.catalog),
+            ModalSpawnButton("Set Path", UploadConfigPathModal(wizard_view, self._dummy_item), disabled=not self._dummy_item.upload),
+            self.submit_button
+        ))
+
+        debug_log(f"BulkOptionsHeader initialized with {self.total_children_count} children", 2)
+
+    async def apply_bulk_options(self, interaction: discord.Interaction):
+        await interaction.response.defer()
+
+        for item in self.media_items:
+            if self._dummy_item.upload is not None:
+                item.upload = self._dummy_item.upload
+            if self._dummy_item.catalog is not None:
+                item.catalog = self._dummy_item.catalog
+            if self._dummy_item.category is not None:
+                item.category = self._dummy_item.category
+            if self._dummy_item.path != "//BulkOptions//":
+                item.path = self._dummy_item.path.replace("//BulkOptions//", "") + item.name
+
+        debug_log(f"Applied bulk options to {len(self.media_items)} items.", 1)
+        await self.wizard_view.update_page(interaction)
+
+
 class MediaProcessView(PaginatedLayoutView):
     def __init__(self, media_candidates: list[MediaItem], **kwargs):
         super().__init__(**kwargs)
@@ -332,6 +375,8 @@ class MediaProcessView(PaginatedLayoutView):
             name="Select Uploads and Configure",
             container_class=UploadConfigContainer, 
             item_filter=lambda item: True,
+            header_class=BulkOptionsHeader,
+            header_args={"wizard_view": self, "media_items": media_candidates},
             controls_class=PageControls, 
             controls_args={
                 "view": self, 
