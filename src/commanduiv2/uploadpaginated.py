@@ -478,9 +478,9 @@ class MediaProcessView(PaginatedLayoutView):
         uploads = [item for item in self.items if item.upload_ready]
         debug_log(f"Ready uploads: {uploads}", 2)
 
-        not_catalog_ready = [item for item in uploads if not item.catalog_ready]
-        if not_catalog_ready:
-            for item in not_catalog_ready:
+        schema_configurable = [item for item in uploads if item.catalog_configured]
+        if schema_configurable:
+            for item in schema_configurable:
                 manager = get_active_catalogs().get(item.catalog)
                 category_schema = manager.get_category_schema(item.category)
 
