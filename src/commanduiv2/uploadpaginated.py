@@ -54,12 +54,22 @@ class UploadConfigCategoryModal(discord.ui.Modal):
             self.add_item(discord.ui.TextDisplay("No catalog selected. Please select a catalog first."))
             return
 
-        category_options = [
-            discord.RadioGroupOption(
-                label=category, value=category, 
-                default=media_item.category == category
-            ) for category in selected_catalog.get_category_names()
-        ]
+        category_names = selected_catalog.get_category_names()
+
+        if len(category_names) <= 10:
+            category_options = [
+                discord.RadioGroupOption(
+                    label=category, value=category, 
+                    default=media_item.category == category
+                ) for category in category_names
+            ]
+        else:
+            category_options = [
+                discord.SelectOption(
+                    label=category, value=category, 
+                    default=media_item.category == category
+                ) for category in category_names
+            ]
 
         match len(category_options):
             case 0:
@@ -69,15 +79,28 @@ class UploadConfigCategoryModal(discord.ui.Modal):
             case 1:
                 self.single_category = category_options[0].value
                 self.add_item(discord.ui.TextDisplay("Only one category available in the selected catalog."))
-            case _:
+            case x if x <= 10:
                 self.category_select = discord.ui.RadioGroup(options=category_options)
                 self.add_item(discord.ui.Label(text=f"Select Category for:", description=media_item.name, component=self.category_select))
+            case x if 10 < x <= 25:
+                self.category_select = discord.ui.Select(options=category_options)
+                self.add_item(discord.ui.Label(text=f"Select Category for:", description=media_item.name, component=self.category_select))
+            case _:
+                self.add_item(discord.ui.TextDisplay("Too many categories available in the selected catalog."))
+                self.single_category = None
+                return
 
         self.auto_set_path = discord.ui.Checkbox(default=True)
         self.add_item(discord.ui.Label(text="Automatically set path based on category?", component=self.auto_set_path))
 
     async def on_submit(self, interaction: discord.Interaction):
-        selected_category = self.category_select.value if self.category_select else self.single_category
+        if self.category_select is None:
+            selected_category = self.single_category
+        elif isinstance(self.category_select, discord.ui.RadioGroup):
+            selected_category = self.category_select.value
+        else:
+            selected_category = self.category_select.values[0]
+
         self.media_item.category = selected_category
 
         if self.auto_set_path.value:
