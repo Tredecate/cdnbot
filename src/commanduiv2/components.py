@@ -147,6 +147,11 @@ class PaginatedLayoutView(discord.ui.LayoutView, metaclass=PostInitMeta):
         self._divide_into_pages()
         self._render_page()
 
+    def add_item(self, item: discord.ui.Item | None):
+        if item is None or (isinstance(item, discord.ui.Container) and not item.children):
+            return self
+        return super().add_item(item)
+
     @property
     def stage(self) -> Stage:
         return self._stages[self._stage] if self._stages else Stage()
