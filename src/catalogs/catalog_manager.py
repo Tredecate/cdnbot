@@ -457,19 +457,27 @@ class CatalogManager:
 
         end_marker = "<!-- endsect:categories -->"
         generated_blocks: list[str] = []
+        categories = section_meta.get("categories", [])
 
-        for category in section_meta.get("categories", []):
+        for category in categories:
             category_data = state_section.get(category)
 
             if category_data is None or category_data.get("type", "") != "cdn_category":
                 debug_log(f"Category '{category}' is missing or invalid.")
                 continue
 
+            # Flag category level based on if category name has a prefix of any other cateogories + .
+            parent_categories = sorted([other for other in categories if other != category and category.startswith(other + ".")], key=len, reverse=True)
+            parent_category = parent_categories[0] if parent_categories else None
+
+            header_tag = "h3" if parent_category else "h2"
+            category_name = category.removeprefix(parent_category + ".") if parent_category else category
+
             html_schema = category_data.get("html_schema", "")
             fields = category_data.get("fields", [])
             defaults = category_data.get("defaults", {})
 
-            block_lines = [f"<h2>{category}</h2>"]
+            block_lines = [f"<{header_tag}>{category_name}</{header_tag}>"]
 
             for item in category_data.get("items", []):
                 item_html = html_schema
